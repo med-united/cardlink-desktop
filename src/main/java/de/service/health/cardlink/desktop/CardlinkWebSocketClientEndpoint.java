@@ -110,7 +110,7 @@ public class CardlinkWebSocketClientEndpoint {
         try {
         	String confirmSMSCode = "[\n"
         			+ "    {\n"
-        			+ "        \"type\": \"ConfirmSMSCode\",\n"
+        			+ "        \"type\": \"confirmSMSCode\",\n"
         			+ "        \"smsCode\": 123456\n"
         			+ "    }\n"
         			+ "]";
@@ -141,6 +141,7 @@ public class CardlinkWebSocketClientEndpoint {
             }
     		
     		String type = firstMessage.getString("type");
+
     		if("sendAPDU".equals(type)) {
     			String payload = firstMessage.getString("payload");
                 String apduJson = new String(Base64.getDecoder().decode(payload));
@@ -155,11 +156,12 @@ public class CardlinkWebSocketClientEndpoint {
                 try {
 					session.getBasicRemote().sendText(websocketMessage);
 				} catch (IOException e) {
-					// TODO Auto-generated catch block
 					e.printStackTrace();
 				}
                 
-    		}
+    		} else if("genericErrorMessage".equals(type)) {
+				log.severe(new String(Base64.getDecoder().decode(firstMessage.getString("payload"))));
+			}
     		
     	}
     }
