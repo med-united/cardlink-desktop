@@ -17,13 +17,13 @@ public class App {
     
 
 	
-	public void start() {
+	public void start(String[] args) {
 		try {
 
 		        
 			// WebSocket-Verbindung herstellen
 			ClientManager client = ClientManager.createClient();
-			CardlinkWebSocketClientEndpoint cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint();
+			CardlinkWebSocketClientEndpoint cardlinkWebSocketClientEndpoint = args.length > 0 ?new CardlinkWebSocketClientEndpoint(Integer.parseInt(args[0])) : new CardlinkWebSocketClientEndpoint();
 			client.connectToServer(cardlinkWebSocketClientEndpoint, new URI("wss://cardlink.service-health.de:8444/websocket/80276883662000004801-20220128"));
 			
 			try {
@@ -42,7 +42,7 @@ public class App {
 	
     public static void main(String[] args) {
 		App app = new App();
-		app.start();
+		app.start(args);
 		
 	}
 }

@@ -7,6 +7,14 @@ mvn install
 mvn exec:java -Dexec.mainClass="de.service.health.cardlink.desktop.App"
 ```
 
+If you want to use another card terminal instead of the second one (default). Use the following command:
+
+```
+# This will use the first card terminal
+mvn exec:java -Dexec.mainClass="de.service.health.cardlink.desktop.App" -Dexec.args="0"
+```
+
+
 Demo Output in src/test/resources/log
 
  * Bernd-Blau.log (failed)

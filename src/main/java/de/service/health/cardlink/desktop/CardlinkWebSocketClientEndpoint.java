@@ -42,9 +42,13 @@ public class CardlinkWebSocketClientEndpoint {
 	
 	
 
-    public CardlinkWebSocketClientEndpoint() {
+	public CardlinkWebSocketClientEndpoint() {
+		this(1);
+	}
+
+    public CardlinkWebSocketClientEndpoint(int terminal) {
 		try {
-			connectToCard();
+			connectToCard(terminal);
 		} catch (CardException e) {
 			// TODO Auto-generated catch block
 			e.printStackTrace();
@@ -52,13 +56,17 @@ public class CardlinkWebSocketClientEndpoint {
 	}
     
     private void connectToCard() throws CardException {
+		connectToCard(1);
+	}
+
+	private void connectToCard(int terminalNo) throws CardException {
     	// show the list of available terminals
     	TerminalFactory factory = TerminalFactory.getDefault();
     	List<CardTerminal> terminals;
     	terminals = factory.terminals().list();
     	
     	// get the first terminal
-    	CardTerminal terminal = terminals.get(1);
+    	CardTerminal terminal = terminals.get(terminalNo);
     	// establish a connection with the card
     	card = terminal.connect("T=1");
     	log.info("card: " + card);
