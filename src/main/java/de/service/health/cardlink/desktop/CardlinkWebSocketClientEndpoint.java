@@ -116,7 +116,7 @@ public class CardlinkWebSocketClientEndpoint {
 		this.session = session;
         try {
 			String textTemplate = "{0}"; // "Bitte geben Sie in der CardLink App folgenden Code ein: {0}";
-			String requestSMSCode = "[\r\n    {\r\n        \"type\": \"requestSMSCode\",\r\n        \"senderId\": \"ws-sms\",\r\n        \"textTemplate\": \""+textTemplate+"\",\r\n        \"phoneNumber\": \""+this.phoneNumber+"\",\r\n        \"textReassignmentTemplate\": \"Ihre Gesundheitskarte {0} wurde der Telefonnummer {1} neu zugeordnet. Wenn Sie diese Telefonnummer kennen, ist alles in Ordnung. Wenn Ihre Karte gestohlen wurde, lassen Sie diese bitte von Ihrer Versicherung sperren.\"\r\n    }\r\n, \""+cardSessionId+"\"]";
+			String requestSMSCode = buildMessage("requestSMSCode", "{\"senderId\": \"ws-sms\",\r\n        \"textTemplate\": \""+textTemplate+"\",\r\n        \"phoneNumber\": \""+this.phoneNumber+"\",\r\n        \"textReassignmentTemplate\": \"Ihre Gesundheitskarte {0} wurde der Telefonnummer {1} neu zugeordnet. Wenn Sie diese Telefonnummer kennen, ist alles in Ordnung. Wenn Ihre Karte gestohlen wurde, lassen Sie diese bitte von Ihrer Versicherung sperren.\"\r\n    }");
         	log.info("Sending: "+requestSMSCode);
 			session.getBasicRemote().sendText(requestSMSCode);
 
@@ -128,23 +128,19 @@ public class CardlinkWebSocketClientEndpoint {
         }
     }
 	private void sendConfirmSMSCodeAndRegisterEGK(Session session, String smsCode) throws IOException {
-		String confirmSMSCode = "[\n"
-				+ "    {\n"
-				+ "        \"type\": \"confirmSMSCode\",\n"
-				+ "        \"smsCode\": "+smsCode+"\n"
-				+ "    }\n"
-				+ ", \""+cardSessionId+"\"]";
+		String confirmSMSCode = buildMessage("confirmSMSCode", "{\"smsCode\": "+smsCode+"}");
 		log.info("Sending: "+confirmSMSCode);
 		session.getBasicRemote().sendText(confirmSMSCode);
 		String registerEgkMessage = generateRegisterEgkMessage();
 		
-		String registerEgk = "[{\n" +
-		        "      \"type\": \"registerEGK\",\n" +
-		        "      \"payload\": \"" + Base64.getEncoder().encodeToString(registerEgkMessage.getBytes()) + "\"\n" +
-		        "    }, \""+cardSessionId+"\"]";
+		String registerEgk = buildMessage("registerEGK", registerEgkMessage);
 		
 		log.info(registerEgk);
 		session.getBasicRemote().sendText(registerEgk);
+	}
+
+	public String buildMessage(String type, String payload) {
+		return "[{\"type\": \""+type+"\", \"payload\": \""+Base64.getEncoder().encodeToString(payload.getBytes())+"\"}, \""+cardSessionId+"\", \""+UUID.randomUUID().toString()+"\"]";
 	}
 
     @OnMessage
@@ -164,7 +160,7 @@ public class CardlinkWebSocketClientEndpoint {
 			if(value instanceof JsonArray jsonArray) {
 				JsonObject firstMessage = jsonArray.get(0).asJsonObject();
 				if(jsonArray.size() == 3) {
-					correlationId = jsonArray.getString(2);
+					correlationId = jsonArray.getString(2, "");
 				}
 				
 				String type = firstMessage.getString("type");
