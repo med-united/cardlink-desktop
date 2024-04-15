@@ -15,6 +15,12 @@ mvn exec:java -Dexec.mainClass="de.service.health.cardlink.desktop.App" -Dexec.a
 ```
 
 
+```
+# This will use the first card terminal with the phone number 01736322621
+mvn exec:java -Dexec.mainClass="de.service.health.cardlink.desktop.App" -Dexec.args="0 01736322621"
+```
+
+
 Demo Output in src/test/resources/log
 
  * Bernd-Blau.log (failed)

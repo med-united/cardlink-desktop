@@ -38,6 +38,7 @@ public class CardlinkWebSocketClientEndpoint {
 	CardChannel channel;
 	private String correlationId;
 	Session session;
+	String phoneNumber = "01736322621";
 	CountDownLatch closed = new CountDownLatch(1);
 	
 	
@@ -45,9 +46,15 @@ public class CardlinkWebSocketClientEndpoint {
 	public CardlinkWebSocketClientEndpoint() {
 		this(1);
 	}
+	public CardlinkWebSocketClientEndpoint(int terminal) {
+		this(1, null);
+	}
 
-    public CardlinkWebSocketClientEndpoint(int terminal) {
+    public CardlinkWebSocketClientEndpoint(int terminal, String phoneNumber) {
 		try {
+			if(phoneNumber != null) {
+				this.phoneNumber = phoneNumber;
+			}
 			connectToCard(terminal);
 		} catch (CardException e) {
 			// TODO Auto-generated catch block
@@ -108,62 +115,85 @@ public class CardlinkWebSocketClientEndpoint {
     public void onOpen(Session session) {
 		this.session = session;
         try {
-        	String confirmSMSCode = "[\n"
-        			+ "    {\n"
-        			+ "        \"type\": \"confirmSMSCode\",\n"
-        			+ "        \"smsCode\": 123456\n"
-        			+ "    }\n"
-        			+ "]";
-        	log.info("Sending: "+confirmSMSCode);
-			session.getBasicRemote().sendText(confirmSMSCode);
-            String registerEgkMessage = generateRegisterEgkMessage();
-            
-            String registerEgk = "[{\n" +
-                    "      \"type\": \"registerEGK\",\n" +
-                    "      \"payload\": \"" + Base64.getEncoder().encodeToString(registerEgkMessage.getBytes()) + "\"\n" +
-                    "    }, \""+cardSessionId+"\"]";
-            
-            log.info(registerEgk);
-			session.getBasicRemote().sendText(registerEgk);
+			String textTemplate = "{0}"; // "Bitte geben Sie in der CardLink App folgenden Code ein: {0}";
+			String requestSMSCode = "[\r\n    {\r\n        \"type\": \"requestSMSCode\",\r\n        \"senderId\": \"ws-sms\",\r\n        \"textTemplate\": \""+textTemplate+"\",\r\n        \"phoneNumber\": \""+this.phoneNumber+"\",\r\n        \"textReassignmentTemplate\": \"Ihre Gesundheitskarte {0} wurde der Telefonnummer {1} neu zugeordnet. Wenn Sie diese Telefonnummer kennen, ist alles in Ordnung. Wenn Ihre Karte gestohlen wurde, lassen Sie diese bitte von Ihrer Versicherung sperren.\"\r\n    }\r\n, \""+cardSessionId+"\"]";
+        	log.info("Sending: "+requestSMSCode);
+			session.getBasicRemote().sendText(requestSMSCode);
+
+			// System.out.println("Please enter SMS from phone");
+			// String smsCode = new String(System.in.readNBytes(6));
+
         } catch (IOException e) {
             e.printStackTrace();
         }
     }
+	private void sendConfirmSMSCodeAndRegisterEGK(Session session, String smsCode) throws IOException {
+		String confirmSMSCode = "[\n"
+				+ "    {\n"
+				+ "        \"type\": \"confirmSMSCode\",\n"
+				+ "        \"smsCode\": "+smsCode+"\n"
+				+ "    }\n"
+				+ ", \""+cardSessionId+"\"]";
+		log.info("Sending: "+confirmSMSCode);
+		session.getBasicRemote().sendText(confirmSMSCode);
+		String registerEgkMessage = generateRegisterEgkMessage();
+		
+		String registerEgk = "[{\n" +
+		        "      \"type\": \"registerEGK\",\n" +
+		        "      \"payload\": \"" + Base64.getEncoder().encodeToString(registerEgkMessage.getBytes()) + "\"\n" +
+		        "    }, \""+cardSessionId+"\"]";
+		
+		log.info(registerEgk);
+		session.getBasicRemote().sendText(registerEgk);
+	}
 
     @OnMessage
     public void onMessage(String message) {
     	log.info("Received: "+message);
-    	JsonValue value = Json.createReader(new StringReader(message)).readValue();
-    	if(value instanceof JsonArray jsonArray) {
-    		JsonObject firstMessage = jsonArray.get(0).asJsonObject();
-    		if(jsonArray.size() == 3) {
-                correlationId = jsonArray.getString(2);
-            }
-    		
-    		String type = firstMessage.getString("type");
 
-    		if("sendAPDU".equals(type)) {
-    			String payload = firstMessage.getString("payload");
-                String apduJson = new String(Base64.getDecoder().decode(payload));
-                JsonObject apduJsonObject = Json.createReader(new StringReader(apduJson)).readObject();
-                String apdu = apduJsonObject.getString("apdu");
-                byte[] apduBytes = Base64.getDecoder().decode(apdu);
-                byte[] response = sendCommand("Command "+apdu, apduBytes, true);
-                
-                String responseBase64 = Base64.getEncoder().encodeToString(response);
-                String websocketMessage = "[{\"type\": \"sendAPDUResponse\", \"payload\": \"" + Base64.getEncoder().encodeToString(("{\"response\": \"" + responseBase64 + "\"}").getBytes()) + "\"}, \""+cardSessionId+"\", \""+correlationId+"\"]";
-                log.info("Sending: "+websocketMessage);
-                try {
-					session.getBasicRemote().sendText(websocketMessage);
-				} catch (IOException e) {
-					e.printStackTrace();
-				}
-                
-    		} else if("genericErrorMessage".equals(type)) {
-				log.severe(new String(Base64.getDecoder().decode(firstMessage.getString("payload"))));
+		if(message.length() == 6) {
+			try {
+				sendConfirmSMSCodeAndRegisterEGK(session, message);
+				return;
+			} catch (IOException e) {
+				e.printStackTrace();
 			}
-    		
-    	}
+		}
+		if(message.charAt(0) == '[' || message.charAt(0) == '{') {
+			JsonValue value = Json.createReader(new StringReader(message)).readValue();
+			if(value instanceof JsonArray jsonArray) {
+				JsonObject firstMessage = jsonArray.get(0).asJsonObject();
+				if(jsonArray.size() == 3) {
+					correlationId = jsonArray.getString(2);
+				}
+				
+				String type = firstMessage.getString("type");
+
+				if("sendAPDU".equals(type)) {
+					String payload = firstMessage.getString("payload");
+					String apduJson = new String(Base64.getDecoder().decode(payload));
+					JsonObject apduJsonObject = Json.createReader(new StringReader(apduJson)).readObject();
+					String apdu = apduJsonObject.getString("apdu");
+					byte[] apduBytes = Base64.getDecoder().decode(apdu);
+					byte[] response = sendCommand("Command "+apdu, apduBytes, true);
+					
+					String responseBase64 = Base64.getEncoder().encodeToString(response);
+					String websocketMessage = "[{\"type\": \"sendAPDUResponse\", \"payload\": \"" + Base64.getEncoder().encodeToString(("{\"response\": \"" + responseBase64 + "\"}").getBytes()) + "\"}, \""+cardSessionId+"\", \""+correlationId+"\"]";
+					log.info("Sending: "+websocketMessage);
+					try {
+						session.getBasicRemote().sendText(websocketMessage);
+					} catch (IOException e) {
+						e.printStackTrace();
+					}
+					
+				} else if("genericErrorMessage".equals(type)) {
+					log.severe(new String(Base64.getDecoder().decode(firstMessage.getString("payload"))));
+				}
+				
+			}
+		} else {
+			log.warning("Unknown message: "+message);
+		}
     }
 
     @OnError

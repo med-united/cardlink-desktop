@@ -23,11 +23,18 @@ public class App {
 		        
 			// WebSocket-Verbindung herstellen
 			ClientManager client = ClientManager.createClient();
-			CardlinkWebSocketClientEndpoint cardlinkWebSocketClientEndpoint = args.length > 0 ?new CardlinkWebSocketClientEndpoint(Integer.parseInt(args[0])) : new CardlinkWebSocketClientEndpoint();
+			CardlinkWebSocketClientEndpoint cardlinkWebSocketClientEndpoint = null;
+			if(args.length == 2) {
+				cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint(Integer.parseInt(args[0]), args[1]);
+			} else if(args.length == 1) {
+				cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint(Integer.parseInt(args[0]));
+			} else {
+				cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint();
+			}
 			client.connectToServer(cardlinkWebSocketClientEndpoint, new URI("wss://cardlink.service-health.de:8444/websocket/80276883662000004801-20220128"));
 			
 			try {
-				cardlinkWebSocketClientEndpoint.closed.await(30, TimeUnit.SECONDS);
+				cardlinkWebSocketClientEndpoint.closed.await(120, TimeUnit.SECONDS);
 			} catch (InterruptedException e) {
 				// TODO Auto-generated catch block
 				e.printStackTrace();
