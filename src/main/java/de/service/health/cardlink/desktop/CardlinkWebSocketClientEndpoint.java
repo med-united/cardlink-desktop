@@ -217,10 +217,10 @@ public class CardlinkWebSocketClientEndpoint {
 	        ResponseAPDU commandResponse = channel.transmit(new CommandAPDU(command));
 	        log.info(action+" response "+HexFormat.of().formatHex(commandResponse.getBytes()));
 	
-	        if (commandResponse.getSW() != 0x9000) {
-	            throw new IllegalStateException(action+" failed, status: "
-	                    + HexFormat.of().formatHex(commandResponse.getBytes()));
-	        }
+	        //if (commandResponse.getSW() != 0x9000) {
+	        //    throw new IllegalStateException(action+" failed, status: "
+	        //            + HexFormat.of().formatHex(commandResponse.getBytes()));
+	        //}
 	        return withResponseCode ? commandResponse.getBytes() : commandResponse.getData();
 	    } catch (CardException e) {
 	        throw new IllegalStateException(e);
