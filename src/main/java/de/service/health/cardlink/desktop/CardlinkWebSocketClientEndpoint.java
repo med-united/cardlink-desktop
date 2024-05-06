@@ -128,7 +128,7 @@ public class CardlinkWebSocketClientEndpoint {
         }
     }
 	private void sendConfirmSMSCodeAndRegisterEGK(Session session, String smsCode) throws IOException {
-		String confirmSMSCode = buildMessage("confirmSMSCode", "{\"smsCode\": "+smsCode+"}");
+		String confirmSMSCode = buildMessage("confirmSMSCode", "{\"smsCode\": \""+smsCode+"\"}");
 		log.info("Sending: "+confirmSMSCode);
 		session.getBasicRemote().sendText(confirmSMSCode);
 		String registerEgkMessage = generateRegisterEgkMessage();
