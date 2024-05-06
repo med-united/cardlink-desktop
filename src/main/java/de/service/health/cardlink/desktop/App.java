@@ -1,13 +1,19 @@
 package de.service.health.cardlink.desktop;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.glassfish.tyrus.client.ClientManager;
+import org.glassfish.tyrus.client.ClientProperties;
+import org.glassfish.tyrus.client.SslContextConfigurator;
+import org.glassfish.tyrus.client.SslEngineConfigurator;
 
 import jakarta.websocket.DeploymentException;
 
@@ -23,6 +29,7 @@ public class App {
 		        
 			// WebSocket-Verbindung herstellen
 			ClientManager client = ClientManager.createClient();
+			configureSSL(client);
 			CardlinkWebSocketClientEndpoint cardlinkWebSocketClientEndpoint = null;
 			if(args.length == 2) {
 				cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint(Integer.parseInt(args[0]), args[1]);
@@ -36,7 +43,6 @@ public class App {
 			try {
 				cardlinkWebSocketClientEndpoint.closed.await(120, TimeUnit.SECONDS);
 			} catch (InterruptedException e) {
-				// TODO Auto-generated catch block
 				e.printStackTrace();
 			}
 			
@@ -47,7 +53,44 @@ public class App {
 		}
 	}
 	
-    public static void main(String[] args) {
+    private void configureSSL(ClientManager client) {
+		File file = new File("ssl.properties");
+		if(file.exists()) {
+			Properties properties = new Properties();
+			try {
+				FileInputStream fis = new FileInputStream(file);
+				properties.load(fis);
+				SslContextConfigurator sslContextConfigurator = new SslContextConfigurator();
+				
+				if(properties.containsKey("ssl.trustStoreFile")) {
+					sslContextConfigurator.setTrustStoreFile(properties.getProperty("ssl.trustStoreFile"));
+				}
+				if(properties.containsKey("ssl.trustStorePassword")) {
+					sslContextConfigurator.setTrustStorePassword(properties.getProperty("ssl.trustStorePassword"));
+				}
+				if(properties.containsKey("ssl.trustStoreType")) {
+					sslContextConfigurator.setTrustStoreType(properties.getProperty("ssl.trustStoreType"));
+				}
+				if(properties.containsKey("ssl.keyStoreFile")) {
+					sslContextConfigurator.setKeyStoreFile(properties.getProperty("ssl.keyStoreFile"));
+				}
+				if(properties.containsKey("ssl.keyStorePassword")) {
+					sslContextConfigurator.setKeyStorePassword(properties.getProperty("ssl.keyStorePassword"));
+				}
+				if(properties.containsKey("ssl.keyStoreType")) {
+					sslContextConfigurator.setKeyStoreType(properties.getProperty("ssl.keyStoreType"));
+				}
+				SslEngineConfigurator sslEngineConfigurator = new SslEngineConfigurator(sslContextConfigurator, true, false, false);
+				
+				client.getProperties().put(ClientProperties.SSL_ENGINE_CONFIGURATOR, sslEngineConfigurator);
+				fis.close();
+			} catch (IOException e) {
+				e.printStackTrace();
+			}
+		}
+	}
+
+	public static void main(String[] args) {
 		App app = new App();
 		app.start(args);
 		
