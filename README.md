@@ -20,6 +20,10 @@ mvn exec:java -Dexec.mainClass="de.service.health.cardlink.desktop.App" -Dexec.a
 mvn exec:java -Dexec.mainClass="de.service.health.cardlink.desktop.App" -Dexec.args="0 01736322621"
 ```
 
+```
+# This will use the first card terminal with the phone number 01736322621 and the Secunet Konnektor
+mvn exec:java -Dexec.mainClass="de.service.health.cardlink.desktop.App" -Dexec.args="0 01736322621 Secunet"
+```
 
 Demo Output in src/test/resources/log
 
