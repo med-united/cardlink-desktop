@@ -181,9 +181,19 @@ public class CardlinkWebSocketClientEndpoint {
 					} catch (IOException e) {
 						e.printStackTrace();
 					}
-					
+				} else if("eRezeptBundlesFromAVS".equals(type)) {
+					try {
+						session.close();
+					} catch(IOException e) {
+						e.printStackTrace();
+					}
 				} else if("genericErrorMessage".equals(type)) {
 					log.severe(new String(Base64.getDecoder().decode(firstMessage.getString("payload"))));
+					try {
+						session.close();
+					} catch(IOException e) {
+						e.printStackTrace();
+					}
 				}
 				
 			}
