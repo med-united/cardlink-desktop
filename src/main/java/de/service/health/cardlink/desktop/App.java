@@ -19,14 +19,12 @@ import jakarta.websocket.DeploymentException;
 
 public class App {
 	
-	private static Logger log = Logger.getLogger(App.class.getName());
+	private static final Logger log = Logger.getLogger(App.class.getName());
     
 
 	
 	public void start(String[] args) {
 		try {
-
-		        
 			// WebSocket-Verbindung herstellen
 			ClientManager client = ClientManager.createClient();
 			configureSSL(client);
@@ -106,8 +104,9 @@ public class App {
 	}
 
 	public static void main(String[] args) {
+		long start = System.currentTimeMillis();
 		App app = new App();
 		app.start(args);
-		
+		log.info("Run took "+ (System.currentTimeMillis() - start) + " ms");
 	}
 }

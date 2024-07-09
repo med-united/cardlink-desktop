@@ -42,6 +42,11 @@
 	        <classifier>module</classifier>
 		</dependency>
 
+		<dependency>
+			<groupId>org.apache.commons</groupId>
+			<artifactId>commons-text</artifactId>
+			<version>1.12.0</version>
+		</dependency>
 
 		<!-- JUnit 5 -->
 		<dependency>

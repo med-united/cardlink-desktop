@@ -2,11 +2,10 @@ package de.service.health.cardlink.desktop;
 
 import java.io.IOException;
 import java.io.StringReader;
-import java.util.Base64;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.UUID;
+import java.io.StringWriter;
+import java.util.*;
 import java.util.concurrent.CountDownLatch;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import javax.smartcardio.Card;
@@ -16,17 +15,19 @@ import javax.smartcardio.CardTerminal;
 import javax.smartcardio.CommandAPDU;
 import javax.smartcardio.ResponseAPDU;
 import javax.smartcardio.TerminalFactory;
+import javax.xml.XMLConstants;
+import javax.xml.transform.*;
+import javax.xml.transform.stream.StreamResult;
+import javax.xml.transform.stream.StreamSource;
 
-import jakarta.json.Json;
-import jakarta.json.JsonArray;
-import jakarta.json.JsonObject;
-import jakarta.json.JsonValue;
+import jakarta.json.*;
 import jakarta.websocket.ClientEndpoint;
 import jakarta.websocket.OnClose;
 import jakarta.websocket.OnError;
 import jakarta.websocket.OnMessage;
 import jakarta.websocket.OnOpen;
 import jakarta.websocket.Session;
+import org.apache.commons.text.StringEscapeUtils;
 
 @ClientEndpoint
 public class CardlinkWebSocketClientEndpoint {
@@ -183,6 +184,7 @@ public class CardlinkWebSocketClientEndpoint {
 					}
 				} else if("eRezeptBundlesFromAVS".equals(type)) {
 					try {
+						prettyPrintBundle(firstMessage);
 						session.close();
 					} catch(IOException e) {
 						e.printStackTrace();
@@ -202,7 +204,7 @@ public class CardlinkWebSocketClientEndpoint {
 		}
     }
 
-    @OnError
+	@OnError
     public void onError(Throwable t) {
         t.printStackTrace();
     }
@@ -235,6 +237,44 @@ public class CardlinkWebSocketClientEndpoint {
 	    } catch (CardException e) {
 	        throw new IllegalStateException(e);
 	    }
-	
 	}
+
+	private void prettyPrintBundle(JsonObject firstMessage) {
+		try {
+			var payload = firstMessage.getString("payload");
+			var jsonPayload = new String(Base64.getDecoder().decode(payload));
+			try (var sr = new StringReader(jsonPayload);
+				 var jr = Json.createReader(sr)) {
+				var bundles = jr.readObject().get("bundles").asJsonArray();
+				for (var bundle : bundles) {
+					prettyXml(bundle);
+				}
+			}
+		} catch (Exception e){
+			log.log(Level.SEVERE,"Error printing XML", e);
+		}
+	}
+
+	public static void prettyXml(JsonValue bundle)  {
+		try {
+			String jsonEscaped = bundle.toString();
+			String xml = StringEscapeUtils.unescapeJson(jsonEscaped.substring(1, jsonEscaped.length() - 1));
+			Source xmlInput = new StreamSource(new StringReader(xml));
+			try (StringWriter stringWriter = new StringWriter()){
+				StreamResult xmlOutput = new StreamResult(stringWriter);
+				TransformerFactory transformerFactory = TransformerFactory.newInstance();
+				transformerFactory.setAttribute("indent-number", 2);
+				transformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+				transformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
+				Transformer transformer = transformerFactory.newTransformer();
+				transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+				transformer.transform(xmlInput, xmlOutput);
+				var prettyXml = xmlOutput.getWriter().toString();
+				log.info(prettyXml);
+			}
+		} catch (Exception e){
+			log.severe("Bundle is not not XML: "+bundle);
+		}
+	}
+
 }
