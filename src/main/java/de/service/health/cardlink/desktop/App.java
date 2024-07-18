@@ -67,7 +67,8 @@ public class App {
 	}
 	
     private void configureSSL(ClientManager client) {
-		File file = new File("ssl.properties");
+		String propertyFileLocation = System.getProperty("ssl.propertyFile", "ssl.properties");
+		File file = new File(propertyFileLocation);
 		if(file.exists()) {
 			Properties properties = new Properties();
 			try {
