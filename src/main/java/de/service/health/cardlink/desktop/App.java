@@ -18,12 +18,9 @@ import org.glassfish.tyrus.client.SslEngineConfigurator;
 import jakarta.websocket.DeploymentException;
 
 public class App {
-	
 	private static final Logger log = Logger.getLogger(App.class.getName());
-    
 
-	
-	public void start(String[] args) {
+	public static void main(String[] args) {
 		try {
 			// WebSocket-Verbindung herstellen
 			ClientManager client = ClientManager.createClient();
@@ -60,13 +57,13 @@ public class App {
 			}
 			
 			
-		} catch (URISyntaxException | DeploymentException | IOException e) {
+		} catch (Exception e) {
 			log.log(Level.SEVERE, "Can't connect to card", e);
 			e.printStackTrace();
 		}
 	}
 	
-    private void configureSSL(ClientManager client) {
+    private static void configureSSL(ClientManager client) {
 		String propertyFileLocation = System.getProperty("ssl.propertyFile", "ssl.properties");
 		File file = new File(propertyFileLocation);
 		if(file.exists()) {
@@ -102,12 +99,5 @@ public class App {
 				e.printStackTrace();
 			}
 		}
-	}
-
-	public static void main(String[] args) {
-		long start = System.currentTimeMillis();
-		App app = new App();
-		app.start(args);
-		log.info("Run took "+ (System.currentTimeMillis() - start) + " ms");
 	}
 }
