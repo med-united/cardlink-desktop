@@ -23,8 +23,25 @@
 hs_err_pid*
 replay_pid*
 
-.classpath
-.project
-.settings/
+#MacOS
+.DS_Store
+
 .vscode/
 target/
+log/
+
+.idea/
+
+# Emacs
+*~
+\#*
+.#*
+
+# Asciidoc documentation build
+/doc/build/*
+
+.classpath
+.project
+
+# Allow for temp files to not be checked in
+tmp/

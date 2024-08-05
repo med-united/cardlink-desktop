@@ -7,8 +7,8 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.glassfish.tyrus.client.ClientManager;
 import org.glassfish.tyrus.client.ClientProperties;
@@ -16,13 +16,12 @@ import org.glassfish.tyrus.client.SslContextConfigurator;
 import org.glassfish.tyrus.client.SslEngineConfigurator;
 
 import jakarta.websocket.DeploymentException;
+import org.slf4j.bridge.SLF4JBridgeHandler;
 
 public class App {
 	
-	private static final Logger log = Logger.getLogger(App.class.getName());
+	private static final Logger log = LoggerFactory.getLogger(App.class);
     
-
-	
 	public void start(String[] args) {
 		try {
 			// WebSocket-Verbindung herstellen
@@ -56,13 +55,12 @@ public class App {
 			try {
 				cardlinkWebSocketClientEndpoint.closed.await(120, TimeUnit.SECONDS);
 			} catch (InterruptedException e) {
-				e.printStackTrace();
+				log.error("Got interrupted", e);
 			}
 			
 			
 		} catch (URISyntaxException | DeploymentException | IOException e) {
-			log.log(Level.SEVERE, "Can't connect to card", e);
-			e.printStackTrace();
+			log.error("Can't connect to card", e);
 		}
 	}
 	
@@ -99,15 +97,26 @@ public class App {
 				client.getProperties().put(ClientProperties.SSL_ENGINE_CONFIGURATOR, sslEngineConfigurator);
 				fis.close();
 			} catch (IOException e) {
-				e.printStackTrace();
+				log.error("SSL configuration failed", e);
 			}
 		}
 	}
 
 	public static void main(String[] args) {
 		long start = System.currentTimeMillis();
+		initializeJULLoggingBridge();
 		App app = new App();
 		app.start(args);
-		log.info("Run took "+ (System.currentTimeMillis() - start) + " ms");
+		log.info("Run took {} ms", (System.currentTimeMillis() - start));
 	}
+
+	private static void initializeJULLoggingBridge() {
+		// We have some libraries that make use of java.util.logging but our project uses SLF4J+logback
+		// Hence, we make JUL redirect to our logging system. See: https://www.slf4j.org/api/org/slf4j/bridge/SLF4JBridgeHandler.html
+		// 1. Remove all preexisting JUL handlers as only SLF4J+logback shall produce logs.
+		SLF4JBridgeHandler.removeHandlersForRootLogger();
+		// 2. Install the redirection JUL->SLF4J
+		SLF4JBridgeHandler.install();
+	}
+
 }
