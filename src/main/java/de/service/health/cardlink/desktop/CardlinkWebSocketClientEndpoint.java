@@ -1,81 +1,70 @@
 package de.service.health.cardlink.desktop;
 
+import jakarta.json.Json;
+import jakarta.json.JsonArray;
+import jakarta.json.JsonObject;
+import jakarta.json.JsonValue;
+import jakarta.websocket.*;
+import org.apache.commons.text.StringEscapeUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.smartcardio.*;
+import javax.xml.XMLConstants;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Source;
+import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.stream.StreamResult;
+import javax.xml.transform.stream.StreamSource;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
-import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import javax.smartcardio.Card;
-import javax.smartcardio.CardChannel;
-import javax.smartcardio.CardException;
-import javax.smartcardio.CardTerminal;
-import javax.smartcardio.CommandAPDU;
-import javax.smartcardio.ResponseAPDU;
-import javax.smartcardio.TerminalFactory;
-import javax.xml.XMLConstants;
-import javax.xml.transform.*;
-import javax.xml.transform.stream.StreamResult;
-import javax.xml.transform.stream.StreamSource;
-
-import jakarta.json.*;
-import jakarta.websocket.ClientEndpoint;
-import jakarta.websocket.OnClose;
-import jakarta.websocket.OnError;
-import jakarta.websocket.OnMessage;
-import jakarta.websocket.OnOpen;
-import jakarta.websocket.Session;
-import org.apache.commons.text.StringEscapeUtils;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @ClientEndpoint
 public class CardlinkWebSocketClientEndpoint {
-	
-	private static final Logger log = LoggerFactory.getLogger(CardlinkWebSocketClientEndpoint.class);
-	String cardSessionId = UUID.randomUUID().toString();
-	private final AtomicInteger count = new AtomicInteger(0);
-	private Card card;
-	private CardChannel channel;
-	private String correlationId;
-	Session session;
-	private final String phoneNumber;
-	final CountDownLatch closed = new CountDownLatch(1);
+
+    private static final Logger log = LoggerFactory.getLogger(CardlinkWebSocketClientEndpoint.class);
+    String cardSessionId = UUID.randomUUID().toString();
+    private final AtomicInteger count = new AtomicInteger(0);
+    private Card card;
+    private CardChannel channel;
+    private String correlationId;
+    Session session;
+    private final String phoneNumber;
+    final CountDownLatch closed = new CountDownLatch(1);
 
 
-	public CardlinkWebSocketClientEndpoint() throws Exception{
-		this(null);
-	}
+    public CardlinkWebSocketClientEndpoint() {
+        this(null);
+    }
 
     public CardlinkWebSocketClientEndpoint(String phoneNumber) {
-		try {
-			if(phoneNumber != null) {
-				this.phoneNumber = phoneNumber;
-			}
-			connectToCard();
-		} catch (CardException e) {
-			log.error("Connecting to card failed", e);
-		}
-	}
-
-	private void connectToCard() throws CardException {
-    	// show the list of available terminals
-    	TerminalFactory factory = TerminalFactory.getDefault();
-    	List<CardTerminal> terminals;
-    	terminals = factory.terminals().list();
-    	
-    	// get the first terminal
-    	CardTerminal terminal = GematikCardUtil.findCardTerminalFor(GematikCardUtil.GematikCardType.EGK);
-    	// establish a connection with the card
-    	card = terminal.connect("T=1");
-    	log.info("card: {}", card);
-    	channel = card.getBasicChannel();
+        this.phoneNumber = phoneNumber;
+        try {
+            connectToCard();
+        } catch (CardException e) {
+            log.error("Connecting to card failed", e);
+        }
     }
-    
+
+    private void connectToCard() throws CardException {
+        // get the first terminal
+        CardTerminal terminal = GematikCardUtil.findCardTerminalFor(GematikCardUtil.GematikCardType.EGK);
+        // establish a connection with the card
+        card = terminal.connect("T=1");
+        log.info("card: {}", card);
+        channel = card.getBasicChannel();
+    }
+
     public String generateRegisterEgkMessage() {
-    	byte[] fcp = sendCommand("SELECT, AID, first occurrence, Antwortdaten mit FCP", HexFormat.of().parseHex("00a40404000000"));
+        byte[] fcp = sendCommand("SELECT, AID, first occurrence, Antwortdaten mit FCP", HexFormat.of().parseHex("00a40404000000"));
         // short file identifier 0x1D
         byte[] atr = sendCommand("Read Binary EF.ATR", HexFormat.of().parseHex("00b09d00000000"));
         // short file identifier 0x02
@@ -89,115 +78,116 @@ public class CardlinkWebSocketClientEndpoint {
         byte[] x509AuthECC = sendCommand("Read Binary MF / DF.ESIGN / EF.C.CH.AUT.E256", HexFormat.of().parseHex("00b08400000000"));
 
         sendCommand("SELECT FILE MF", HexFormat.of().parseHex("00a4040c07d2760001448000"));
-        byte[] cvcAuth = sendCommand("READ BINARY MF / EF.C.eGK.AUT_CVC.E256", HexFormat.of().parseHex("00b08600000000")); 
+        byte[] cvcAuth = sendCommand("READ BINARY MF / EF.C.eGK.AUT_CVC.E256", HexFormat.of().parseHex("00b08600000000"));
         byte[] cvcCA = sendCommand("READ BINARY MF / EF.C.CA.CS.E256", HexFormat.of().parseHex("00b08700000000"));
 
         String json = Json.createObjectBuilder()
-            .add("cardSessionId", cardSessionId)
-            .add("gdo", Base64.getEncoder().encodeToString(gdo))
-            .add("atr", Base64.getEncoder().encodeToString(atr))
-            .add("cardVersion", Base64.getEncoder().encodeToString(cardVersion))
-            .add("x509AuthRSA", Base64.getEncoder().encodeToString(x509AuthRSA))
-            .add("x509AuthECC", Base64.getEncoder().encodeToString(x509AuthECC))
-            .add("cvcAuth", Base64.getEncoder().encodeToString(cvcAuth))
-            .add("cvcCA", Base64.getEncoder().encodeToString(cvcCA))
-            .add("client", "COM").build().toString();
+                .add("cardSessionId", cardSessionId)
+                .add("gdo", Base64.getEncoder().encodeToString(gdo))
+                .add("atr", Base64.getEncoder().encodeToString(atr))
+                .add("cardVersion", Base64.getEncoder().encodeToString(cardVersion))
+                .add("x509AuthRSA", Base64.getEncoder().encodeToString(x509AuthRSA))
+                .add("x509AuthECC", Base64.getEncoder().encodeToString(x509AuthECC))
+                .add("cvcAuth", Base64.getEncoder().encodeToString(cvcAuth))
+                .add("cvcCA", Base64.getEncoder().encodeToString(cvcCA))
+                .add("client", "COM").build().toString();
         return json;
     }
 
-	@OnOpen
+    @OnOpen
     public void onOpen(Session session) {
-		this.session = session;
+        this.session = session;
         try {
-			String textTemplate = "{0}"; // "Bitte geben Sie in der CardLink App folgenden Code ein: {0}";
-			String requestSMSCode = buildMessage("requestSMSCode", "{\"senderId\": \"ws-sms\",\r\n        \"textTemplate\": \""+textTemplate+"\",\r\n        \"phoneNumber\": \""+this.phoneNumber+"\",\r\n        \"textReassignmentTemplate\": \"Ihre Gesundheitskarte {0} wurde der Telefonnummer {1} neu zugeordnet. Wenn Sie diese Telefonnummer kennen, ist alles in Ordnung. Wenn Ihre Karte gestohlen wurde, lassen Sie diese bitte von Ihrer Versicherung sperren.\"\r\n    }");
-        	log.info("Sending: {}", requestSMSCode);
-			session.getBasicRemote().sendText(requestSMSCode);
+            String textTemplate = "{0}"; // "Bitte geben Sie in der CardLink App folgenden Code ein: {0}";
+            String requestSMSCode = buildMessage("requestSMSCode", "{\"senderId\": \"ws-sms\",\r\n        \"textTemplate\": \"" + textTemplate + "\",\r\n        \"phoneNumber\": \"" + this.phoneNumber + "\",\r\n        \"textReassignmentTemplate\": \"Ihre Gesundheitskarte {0} wurde der Telefonnummer {1} neu zugeordnet. Wenn Sie diese Telefonnummer kennen, ist alles in Ordnung. Wenn Ihre Karte gestohlen wurde, lassen Sie diese bitte von Ihrer Versicherung sperren.\"\r\n    }");
+            log.info("Sending: {}", requestSMSCode);
+            session.getBasicRemote().sendText(requestSMSCode);
 
-			// System.out.println("Please enter SMS from phone");
-			// String smsCode = new String(System.in.readNBytes(6));
+            // System.out.println("Please enter SMS from phone");
+            // String smsCode = new String(System.in.readNBytes(6));
 
         } catch (IOException e) {
-			log.error("Sending requestSMSCode failed", e);
+            log.error("Sending requestSMSCode failed", e);
         }
     }
-	private void sendConfirmSMSCodeAndRegisterEGK(Session session, String smsCode) throws IOException {
-		String confirmSMSCode = buildMessage("confirmSMSCode", "{\"smsCode\": \""+smsCode+"\"}");
-		log.info("Sending: {}", confirmSMSCode);
-		session.getBasicRemote().sendText(confirmSMSCode);
-		String registerEgkMessage = generateRegisterEgkMessage();
-		
-		String registerEgk = buildMessage("registerEGK", registerEgkMessage);
-		
-		log.info("registerEGK: {}", registerEgk);
-		session.getBasicRemote().sendText(registerEgk);
-	}
 
-	public String buildMessage(String type, String payload) {
-		return "[{\"type\": \""+type+"\", \"payload\": \""+Base64.getEncoder().encodeToString(payload.getBytes())+"\"}, \""+cardSessionId+"\", \""+UUID.randomUUID().toString()+"\"]";
-	}
+    private void sendConfirmSMSCodeAndRegisterEGK(Session session, String smsCode) throws IOException {
+        String confirmSMSCode = buildMessage("confirmSMSCode", "{\"smsCode\": \"" + smsCode + "\"}");
+        log.info("Sending: {}", confirmSMSCode);
+        session.getBasicRemote().sendText(confirmSMSCode);
+        String registerEgkMessage = generateRegisterEgkMessage();
+
+        String registerEgk = buildMessage("registerEGK", registerEgkMessage);
+
+        log.info("registerEGK: {}", registerEgk);
+        session.getBasicRemote().sendText(registerEgk);
+    }
+
+    public String buildMessage(String type, String payload) {
+        return "[{\"type\": \"" + type + "\", \"payload\": \"" + Base64.getEncoder().encodeToString(payload.getBytes()) + "\"}, \"" + cardSessionId + "\", \"" + UUID.randomUUID().toString() + "\"]";
+    }
 
     @OnMessage
     public void onMessage(String message) {
-    	log.info("Received: {}", message);
+        log.info("Received: {}", message);
 
-		if(message.length() == 6) {
-			try {
-				sendConfirmSMSCodeAndRegisterEGK(session, message);
-				return;
-			} catch (IOException e) {
-				log.error("confirmSMSandRegisterEGK failed", e);
-			}
-		}
-		if(message.charAt(0) == '[' || message.charAt(0) == '{') {
-			JsonValue value = Json.createReader(new StringReader(message)).readValue();
-			if(value instanceof JsonArray jsonArray) {
-				JsonObject firstMessage = jsonArray.get(0).asJsonObject();
+        if (message.length() == 6) {
+            try {
+                sendConfirmSMSCodeAndRegisterEGK(session, message);
+                return;
+            } catch (IOException e) {
+                log.error("confirmSMSandRegisterEGK failed", e);
+            }
+        }
+        if (message.charAt(0) == '[' || message.charAt(0) == '{') {
+            JsonValue value = Json.createReader(new StringReader(message)).readValue();
+            if (value instanceof JsonArray jsonArray) {
+                JsonObject firstMessage = jsonArray.get(0).asJsonObject();
                 String result = decodePayload(firstMessage);
                 log.info("DecodedPayload: " + result);
 
-                if(jsonArray.size() == 3) {
-					correlationId = jsonArray.getString(2, "");
-				}
-				
-				String type = firstMessage.getString("type");
+                if (jsonArray.size() == 3) {
+                    correlationId = jsonArray.getString(2, "");
+                }
 
-				if("sendAPDU".equals(type)) {
-					String payload = firstMessage.getString("payload");
-					String apduJson = new String(Base64.getDecoder().decode(payload));
-					JsonObject apduJsonObject = Json.createReader(new StringReader(apduJson)).readObject();
-					String apdu = apduJsonObject.getString("apdu");
-					byte[] apduBytes = Base64.getDecoder().decode(apdu);
-					byte[] response = sendCommand("Command "+apdu, apduBytes, true);
-					
-					String responseBase64 = Base64.getEncoder().encodeToString(response);
-					String websocketMessage = "[{\"type\": \"sendAPDUResponse\", \"payload\": \"" + Base64.getEncoder().encodeToString(("{\"response\": \"" + responseBase64 + "\"}").getBytes()) + "\"}, \""+cardSessionId+"\", \""+correlationId+"\"]";
-					log.info("Sending: {}", websocketMessage);
-					try {
-						session.getBasicRemote().sendText(websocketMessage);
-					} catch (IOException e) {
-						log.error("Got an IOException when trying to send APDU response", e);
-					}
-				} else if("eRezeptBundlesFromAVS".equals(type)) {
-					try {
-						prettyPrintBundle(firstMessage);
-						session.close();
-					} catch(IOException e) {
-						log.error("Failed pretty printing eRezeptBundlesFromAVS", e);
-					}
-				} else if("genericErrorMessage".equals(type)) {
-					log.error("ERROR: {}", new String(Base64.getDecoder().decode(firstMessage.getString("payload"))));
-					try {
-						session.close();
-					} catch(IOException e) {
-						log.error("Got an IOException when trying to close session", e);
-					}
-				}
-				
-			}
-		} else {
-			log.warn("Unknown message: {}", message);
-		}
+                String type = firstMessage.getString("type");
+
+                if ("sendAPDU".equals(type)) {
+                    String payload = firstMessage.getString("payload");
+                    String apduJson = new String(Base64.getDecoder().decode(payload));
+                    JsonObject apduJsonObject = Json.createReader(new StringReader(apduJson)).readObject();
+                    String apdu = apduJsonObject.getString("apdu");
+                    byte[] apduBytes = Base64.getDecoder().decode(apdu);
+                    byte[] response = sendCommand("Command " + apdu, apduBytes, true);
+
+                    String responseBase64 = Base64.getEncoder().encodeToString(response);
+                    String websocketMessage = "[{\"type\": \"sendAPDUResponse\", \"payload\": \"" + Base64.getEncoder().encodeToString(("{\"response\": \"" + responseBase64 + "\"}").getBytes()) + "\"}, \"" + cardSessionId + "\", \"" + correlationId + "\"]";
+                    log.info("Sending: {}", websocketMessage);
+                    try {
+                        session.getBasicRemote().sendText(websocketMessage);
+                    } catch (IOException e) {
+                        log.error("Got an IOException when trying to send APDU response", e);
+                    }
+                } else if ("eRezeptBundlesFromAVS".equals(type)) {
+                    try {
+                        prettyPrintBundle(firstMessage);
+                        session.close();
+                    } catch (IOException e) {
+                        log.error("Failed pretty printing eRezeptBundlesFromAVS", e);
+                    }
+                } else if ("genericErrorMessage".equals(type)) {
+                    log.error("ERROR: {}", new String(Base64.getDecoder().decode(firstMessage.getString("payload"))));
+                    try {
+                        session.close();
+                    } catch (IOException e) {
+                        log.error("Got an IOException when trying to close session", e);
+                    }
+                }
+
+            }
+        } else {
+            log.warn("Unknown message: {}", message);
+        }
     }
 
     private static String decodePayload(JsonObject firstMessage) {
@@ -207,77 +197,78 @@ public class CardlinkWebSocketClientEndpoint {
         return result;
     }
 
-	@OnError
+    @OnError
     public void onError(Throwable t) {
-		log.error("Websocket client onError called", t);
+        log.error("Websocket client onError called", t);
     }
 
     @OnClose
     public void onClose(Session session) {
-    	log.info("Websocket closed");
+        log.info("Websocket closed");
         closed.countDown();
         try {
-			card.disconnect(true);
-		} catch (CardException e) {
-			log.error("Error when trying to disconnect card", e);
-		}
+            card.disconnect(true);
+        } catch (CardException e) {
+            log.error("Error when trying to disconnect card", e);
+        }
     }
 
     private byte[] sendCommand(String action, byte[] command) {
-    	return sendCommand(action, command, false);
+        return sendCommand(action, command, false);
     }
+
     private byte[] sendCommand(String action, byte[] command, boolean withResponseCode) {
-	    log.info("To card {}", HexFormat.of().formatHex(command));
-	    try {
-	        ResponseAPDU commandResponse = channel.transmit(new CommandAPDU(command));
-	        log.info("{} response {}", action, HexFormat.of().formatHex(commandResponse.getBytes()));
-	
-	        //if (commandResponse.getSW() != 0x9000) {
-	        //    throw new IllegalStateException(action+" failed, status: "
-	        //            + HexFormat.of().formatHex(commandResponse.getBytes()));
-	        //}
-	        return withResponseCode ? commandResponse.getBytes() : commandResponse.getData();
-	    } catch (CardException e) {
-	        throw new IllegalStateException(e);
-	    }
-	}
+        log.info("To card {}", HexFormat.of().formatHex(command));
+        try {
+            ResponseAPDU commandResponse = channel.transmit(new CommandAPDU(command));
+            log.info("{} response {}", action, HexFormat.of().formatHex(commandResponse.getBytes()));
 
-	private void prettyPrintBundle(JsonObject firstMessage) {
-		try {
-			var payload = firstMessage.getString("payload");
-			var jsonPayload = new String(Base64.getDecoder().decode(payload));
-			try (var sr = new StringReader(jsonPayload);
-				 var jr = Json.createReader(sr)) {
-				var bundles = jr.readObject().get("bundles").asJsonArray();
-				for (var bundle : bundles) {
-					prettyXml(bundle);
-				}
-			}
-		} catch (Exception e){
-			log.error("Error printing XML", e);
-		}
-	}
+            //if (commandResponse.getSW() != 0x9000) {
+            //    throw new IllegalStateException(action+" failed, status: "
+            //            + HexFormat.of().formatHex(commandResponse.getBytes()));
+            //}
+            return withResponseCode ? commandResponse.getBytes() : commandResponse.getData();
+        } catch (CardException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
-	public static void prettyXml(JsonValue bundle)  {
-		try {
-			String jsonEscaped = bundle.toString();
-			String xml = StringEscapeUtils.unescapeJson(jsonEscaped.substring(1, jsonEscaped.length() - 1));
-			Source xmlInput = new StreamSource(new StringReader(xml));
-			try (StringWriter stringWriter = new StringWriter()){
-				StreamResult xmlOutput = new StreamResult(stringWriter);
-				TransformerFactory transformerFactory = TransformerFactory.newInstance();
-				transformerFactory.setAttribute("indent-number", 2);
-				transformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-				transformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
-				Transformer transformer = transformerFactory.newTransformer();
-				transformer.setOutputProperty(OutputKeys.INDENT, "yes");
-				transformer.transform(xmlInput, xmlOutput);
-				var prettyXml = xmlOutput.getWriter().toString();
-				log.info("Pretty XML:\n{}", prettyXml);
-			}
-		} catch (Exception e){
-			log.error("Bundle is not not XML: {}", bundle);
-		}
-	}
+    private void prettyPrintBundle(JsonObject firstMessage) {
+        try {
+            var payload = firstMessage.getString("payload");
+            var jsonPayload = new String(Base64.getDecoder().decode(payload));
+            try (var sr = new StringReader(jsonPayload);
+                 var jr = Json.createReader(sr)) {
+                var bundles = jr.readObject().get("bundles").asJsonArray();
+                for (var bundle : bundles) {
+                    prettyXml(bundle);
+                }
+            }
+        } catch (Exception e) {
+            log.error("Error printing XML", e);
+        }
+    }
+
+    public static void prettyXml(JsonValue bundle) {
+        try {
+            String jsonEscaped = bundle.toString();
+            String xml = StringEscapeUtils.unescapeJson(jsonEscaped.substring(1, jsonEscaped.length() - 1));
+            Source xmlInput = new StreamSource(new StringReader(xml));
+            try (StringWriter stringWriter = new StringWriter()) {
+                StreamResult xmlOutput = new StreamResult(stringWriter);
+                TransformerFactory transformerFactory = TransformerFactory.newInstance();
+                transformerFactory.setAttribute("indent-number", 2);
+                transformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+                transformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
+                Transformer transformer = transformerFactory.newTransformer();
+                transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+                transformer.transform(xmlInput, xmlOutput);
+                var prettyXml = xmlOutput.getWriter().toString();
+                log.info("Pretty XML:\n{}", prettyXml);
+            }
+        } catch (Exception e) {
+            log.error("Bundle is not not XML: {}", bundle);
+        }
+    }
 
 }

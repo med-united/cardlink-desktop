@@ -19,9 +19,9 @@ import jakarta.websocket.DeploymentException;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 
 public class App {
-	private static final Logger log = Logger.getLogger(App.class.getName());
+	private static final Logger log = LoggerFactory.getLogger(App.class);
 
-	public static void main(String[] args) {
+	public void start(String[] args) {
 		try {
 			// WebSocket-Verbindung herstellen
 			ClientManager client = ClientManager.createClient();
