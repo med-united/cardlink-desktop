@@ -3,6 +3,7 @@ package de.service.health.cardlink.desktop;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -47,25 +48,22 @@ public class CardlinkWebSocketClientEndpoint {
 
 
 	public CardlinkWebSocketClientEndpoint() throws Exception{
-		this(1);
-	}
-	public CardlinkWebSocketClientEndpoint(int terminal) throws Exception{
-		this(terminal, null);
+		this(null);
 	}
 
-    public CardlinkWebSocketClientEndpoint(int terminal, String phoneNumber) throws Exception {
+    public CardlinkWebSocketClientEndpoint(String phoneNumber) throws Exception {
 		this.phoneNumber = phoneNumber != null ? phoneNumber : "01736322621";
-		connectToCard(terminal);
+		connectToCard();
 	}
 
-	private void connectToCard(int terminalNo) throws CardException {
+	private void connectToCard() throws CardException {
     	// show the list of available terminals
     	TerminalFactory factory = TerminalFactory.getDefault();
     	List<CardTerminal> terminals;
     	terminals = factory.terminals().list();
     	
     	// get the first terminal
-    	CardTerminal terminal = terminals.get(terminalNo);
+    	CardTerminal terminal = GematikCardUtil.findCardTerminalFor(GematikCardUtil.GematikCardType.EGK);
     	// establish a connection with the card
     	card = terminal.connect("T=1");
     	log.info("card: " + card);
@@ -140,17 +138,21 @@ public class CardlinkWebSocketClientEndpoint {
 		try {
     		log.info("Received: "+message);
 
-			if(message.length() == 6) {
-				sendConfirmSMSCodeAndRegisterEGK(session, message);
-				return;
-			}
-			if(message.charAt(0) == '[' || message.charAt(0) == '{') {
-				JsonValue value = Json.createReader(new StringReader(message)).readValue();
-				if(value instanceof JsonArray jsonArray) {
-					JsonObject firstMessage = jsonArray.get(0).asJsonObject();
-					if(jsonArray.size() == 3) {
-						correlationId = jsonArray.getString(2, "");
-					}
+            if (message.length() == 6) {
+                sendConfirmSMSCodeAndRegisterEGK(session, message);
+                return;
+            }
+            if (message.charAt(0) == '[' || message.charAt(0) == '{') {
+                JsonValue value = Json.createReader(new StringReader(message)).readValue();
+                if (value instanceof JsonArray jsonArray) {
+                    JsonObject firstMessage = jsonArray.get(0).asJsonObject();
+
+                    String result = decodePayload(firstMessage);
+                    log.info("DecodedPayload: " + result);
+
+                    if (jsonArray.size() == 3) {
+                        correlationId = jsonArray.getString(2, "");
+                    }
 
 					String type = firstMessage.getString("type");
 
@@ -181,21 +183,29 @@ public class CardlinkWebSocketClientEndpoint {
                                 }
 //                            }, 10, TimeUnit.SECONDS);
                             });
-						}
-					} else if("genericErrorMessage".equals(type)) {
-						log.severe(new String(Base64.getDecoder().decode(firstMessage.getString("payload"))));
-						session.close();
-					}
-				}
-			} else {
-				log.warning("Unknown message: "+message);
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
+                        }
+                    } else if ("genericErrorMessage".equals(type)) {
+                        log.severe(new String(Base64.getDecoder().decode(firstMessage.getString("payload"))));
+                        log.info("DecodedErrorPayload: " + decodePayload(firstMessage));
+                        session.close();
+                    }
+                }
+            } else {
+                log.warning("Unknown message: " + message);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
-	@OnError
+    private static String decodePayload(JsonObject firstMessage) {
+        String payloadLog = firstMessage.getString("payload", firstMessage.get("payload").toString());
+        String payloadDecoded = payloadLog.equals("null") ? "null" : new String(Base64.getDecoder().decode(payloadLog), StandardCharsets.UTF_8);
+        String result = firstMessage.toString().replaceFirst("(\"payload\":\\s*\")([^\"]+)(\")", "$1" + payloadDecoded + "$3");
+        return result;
+    }
+
+    @OnError
     public void onError(Throwable t) {
         t.printStackTrace();
     }
