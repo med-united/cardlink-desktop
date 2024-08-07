@@ -19,25 +19,22 @@ import jakarta.websocket.DeploymentException;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 
 public class App {
-	
-	private static final Logger log = LoggerFactory.getLogger(App.class);
-    
-	public void start(String[] args) {
+	private static final Logger log = Logger.getLogger(App.class.getName());
+
+	public static void main(String[] args) {
 		try {
 			// WebSocket-Verbindung herstellen
 			ClientManager client = ClientManager.createClient();
 			configureSSL(client);
 			CardlinkWebSocketClientEndpoint cardlinkWebSocketClientEndpoint = null;
-			if(args.length == 2 || args.length == 3) {
-				cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint(Integer.parseInt(args[0]), args[1]);
-			} else if(args.length == 1) {
-				cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint(Integer.parseInt(args[0]));
+			if(args.length > 0) {
+				cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint(args[0]);
 			} else {
 				cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint();
 			}
 			String konnektor = "Secunet";
-			if(args.length == 3) {
-				konnektor = args[2];
+			if(args.length == 2) {
+				konnektor = args[1];
 			}
 			// Secunet
 			if("Secunet".equals(konnektor)) {
@@ -63,8 +60,8 @@ public class App {
 			log.error("Can't connect to card", e);
 		}
 	}
-	
-    private void configureSSL(ClientManager client) {
+
+    private static void configureSSL(ClientManager client) {
 		String propertyFileLocation = System.getProperty("ssl.propertyFile", "ssl.properties");
 		File file = new File(propertyFileLocation);
 		if(file.exists()) {
@@ -73,7 +70,7 @@ public class App {
 				FileInputStream fis = new FileInputStream(file);
 				properties.load(fis);
 				SslContextConfigurator sslContextConfigurator = new SslContextConfigurator();
-				
+
 				if(properties.containsKey("ssl.trustStoreFile")) {
 					sslContextConfigurator.setTrustStoreFile(properties.getProperty("ssl.trustStoreFile"));
 				}
@@ -93,7 +90,7 @@ public class App {
 					sslContextConfigurator.setKeyStoreType(properties.getProperty("ssl.keyStoreType"));
 				}
 				SslEngineConfigurator sslEngineConfigurator = new SslEngineConfigurator(sslContextConfigurator, true, false, false);
-				
+
 				client.getProperties().put(ClientProperties.SSL_ENGINE_CONFIGURATOR, sslEngineConfigurator);
 				fis.close();
 			} catch (IOException e) {

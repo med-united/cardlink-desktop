@@ -3,6 +3,8 @@ package de.service.health.cardlink.desktop;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import org.slf4j.Logger;
@@ -34,46 +36,38 @@ public class CardlinkWebSocketClientEndpoint {
 	
 	private static final Logger log = LoggerFactory.getLogger(CardlinkWebSocketClientEndpoint.class);
 	String cardSessionId = UUID.randomUUID().toString();
-	
-	Card card;
-	CardChannel channel;
+	private final AtomicInteger count = new AtomicInteger(0);
+	private Card card;
+	private CardChannel channel;
 	private String correlationId;
 	Session session;
-	String phoneNumber = "01736322621";
-	CountDownLatch closed = new CountDownLatch(1);
-	
-	
+	private final String phoneNumber;
+	final CountDownLatch closed = new CountDownLatch(1);
 
-	public CardlinkWebSocketClientEndpoint() {
-		this(1);
-	}
-	public CardlinkWebSocketClientEndpoint(int terminal) {
-		this(1, null);
+
+	public CardlinkWebSocketClientEndpoint() throws Exception{
+		this(null);
 	}
 
-    public CardlinkWebSocketClientEndpoint(int terminal, String phoneNumber) {
+    public CardlinkWebSocketClientEndpoint(String phoneNumber) {
 		try {
 			if(phoneNumber != null) {
 				this.phoneNumber = phoneNumber;
 			}
-			connectToCard(terminal);
+			connectToCard();
 		} catch (CardException e) {
 			log.error("Connecting to card failed", e);
 		}
 	}
-    
-    private void connectToCard() throws CardException {
-		connectToCard(1);
-	}
 
-	private void connectToCard(int terminalNo) throws CardException {
+	private void connectToCard() throws CardException {
     	// show the list of available terminals
     	TerminalFactory factory = TerminalFactory.getDefault();
     	List<CardTerminal> terminals;
     	terminals = factory.terminals().list();
     	
     	// get the first terminal
-    	CardTerminal terminal = terminals.get(terminalNo);
+    	CardTerminal terminal = GematikCardUtil.findCardTerminalFor(GematikCardUtil.GematikCardType.EGK);
     	// establish a connection with the card
     	card = terminal.connect("T=1");
     	log.info("card: {}", card);
@@ -159,7 +153,10 @@ public class CardlinkWebSocketClientEndpoint {
 			JsonValue value = Json.createReader(new StringReader(message)).readValue();
 			if(value instanceof JsonArray jsonArray) {
 				JsonObject firstMessage = jsonArray.get(0).asJsonObject();
-				if(jsonArray.size() == 3) {
+                String result = decodePayload(firstMessage);
+                log.info("DecodedPayload: " + result);
+
+                if(jsonArray.size() == 3) {
 					correlationId = jsonArray.getString(2, "");
 				}
 				
@@ -201,6 +198,13 @@ public class CardlinkWebSocketClientEndpoint {
 		} else {
 			log.warn("Unknown message: {}", message);
 		}
+    }
+
+    private static String decodePayload(JsonObject firstMessage) {
+        String payloadLog = firstMessage.getString("payload", firstMessage.get("payload").toString());
+        String payloadDecoded = payloadLog.equals("null") ? "null" : new String(Base64.getDecoder().decode(payloadLog), StandardCharsets.UTF_8);
+        String result = firstMessage.toString().replaceFirst("(\"payload\":\\s*\")([^\"]+)(\")", "$1" + payloadDecoded + "$3");
+        return result;
     }
 
 	@OnError

@@ -9,7 +9,7 @@ class CardlinkWebSocketClientEndpointTest {
 
 	@Test
 	@Disabled
-	void testGenerateRegisterEgkMessage() {
+	void testGenerateRegisterEgkMessage() throws Exception {
 		CardlinkWebSocketClientEndpoint cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint();
 		cardlinkWebSocketClientEndpoint.cardSessionId = "dc65fea3-069d-410a-a336-18dbcac0cf14";
 		String json = cardlinkWebSocketClientEndpoint.generateRegisterEgkMessage();
