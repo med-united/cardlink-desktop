@@ -1,14 +1,23 @@
-package de.service.health.cardlink.desktop;
+package de.incentergy.cardterminal.smartcard;
 
 import jakarta.xml.bind.DatatypeConverter;
 
-import javax.smartcardio.*;
+import javax.smartcardio.Card;
+import javax.smartcardio.CardChannel;
+import javax.smartcardio.CardException;
+import javax.smartcardio.CardTerminal;
+import javax.smartcardio.CommandAPDU;
+import javax.smartcardio.ResponseAPDU;
+import javax.smartcardio.TerminalFactory;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.logging.Logger;
 
 public class GematikCardUtil {
+
+    private static Logger log = Logger.getLogger(GematikCardUtil.class.getName());
 
     public enum GematikCardType {
         EGK("D2760001448000"), //from gemSpec_eGK_ObjSys_G2_1_V4.7.1.pdf
@@ -57,10 +66,15 @@ public class GematikCardUtil {
         TerminalFactory factory = TerminalFactory.getDefault();
         List<CardTerminal> terminals;
         terminals = factory.terminals().list();
+        log.fine("Terminals: " + terminals);
 
         for (int i = 0; i < terminals.size(); i++) {
             CardTerminal cardTerminal = terminals.get(i);
-            List<String> identifiersFromCard = getApplicationIdentifiersFromCard(cardTerminal.connect("T=1").getBasicChannel());
+            Card card = cardTerminal.connect("T=1");
+            CardChannel basicChannel = card.getBasicChannel();
+            List<String> identifiersFromCard = getApplicationIdentifiersFromCard(basicChannel);
+            basicChannel.close();
+            card.disconnect(true);
             if (gematikCardType == GematikCardType.getCardTypeByAids(identifiersFromCard)) {
                 return cardTerminal;
             }
