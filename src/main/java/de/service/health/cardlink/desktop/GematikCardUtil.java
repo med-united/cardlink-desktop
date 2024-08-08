@@ -1,4 +1,4 @@
-package de.incentergy.cardterminal.smartcard;
+package de.service.health.cardlink.desktop;
 
 import jakarta.xml.bind.DatatypeConverter;
 
@@ -73,7 +73,6 @@ public class GematikCardUtil {
             Card card = cardTerminal.connect("T=1");
             CardChannel basicChannel = card.getBasicChannel();
             List<String> identifiersFromCard = getApplicationIdentifiersFromCard(basicChannel);
-            basicChannel.close();
             card.disconnect(true);
             if (gematikCardType == GematikCardType.getCardTypeByAids(identifiersFromCard)) {
                 return cardTerminal;
