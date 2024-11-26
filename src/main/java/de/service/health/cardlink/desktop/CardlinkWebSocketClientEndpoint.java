@@ -35,6 +35,7 @@ public class CardlinkWebSocketClientEndpoint {
     private final AtomicInteger count = new AtomicInteger(0);
     private Card card;
     private CardChannel channel;
+    String smsCode;
     private String correlationId;
     Session session;
     private final String phoneNumber;
@@ -103,9 +104,10 @@ public class CardlinkWebSocketClientEndpoint {
             log.info("Sending: {}", requestSMSCode);
             session.getBasicRemote().sendText(requestSMSCode);
 
-            // System.out.println("Please enter SMS from phone");
-            // String smsCode = new String(System.in.readNBytes(6));
+            System.out.println("Please enter SMS from phone");
+            smsCode = new String(System.in.readNBytes(6));
 
+            onMessage(smsCode);
         } catch (IOException e) {
             log.error("Sending requestSMSCode failed", e);
         }
