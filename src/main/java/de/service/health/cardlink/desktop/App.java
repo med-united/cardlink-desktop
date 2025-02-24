@@ -23,6 +23,8 @@ public class App {
 
 	public void start(String[] args) {
 		try {
+			// System.setProperty("javax.net.debug", "all");
+
 			// WebSocket-Verbindung herstellen
 			ClientManager client = ClientManager.createClient();
 			configureSSL(client);
