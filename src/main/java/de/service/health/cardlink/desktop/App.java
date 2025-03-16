@@ -47,6 +47,7 @@ public class App {
 				client.connectToServer(cardlinkWebSocketClientEndpoint, new URI("wss://cardlink.service-health.de:8444/websocket/80276003650110006580-20230112"));
 			} else {
 				// direct url
+				System.out.println("URL: "+new URI(konnektor));
 				client.connectToServer(cardlinkWebSocketClientEndpoint, new URI(konnektor));
 			}
 			try {
