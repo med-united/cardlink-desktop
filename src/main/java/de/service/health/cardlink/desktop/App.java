@@ -32,24 +32,30 @@ public class App {
 			} else {
 				cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint();
 			}
+
 			String konnektor = "Secunet";
 			if(args.length == 2) {
 				konnektor = args[1];
 			}
-			// Secunet
-			if("Secunet".equals(konnektor)) {
-				client.connectToServer(cardlinkWebSocketClientEndpoint, new URI("wss://cardlink.service-health.de:8444/websocket/80276883662000004801-20220128"));
-			} else if("KocoBox".equals(konnektor)) {
-				// KocoBox
-				client.connectToServer(cardlinkWebSocketClientEndpoint, new URI("wss://cardlink.service-health.de:8444/websocket/80276883580000040142-20201102"));
-			} else if("RISE".equals(konnektor)) {
-				// RISE
-				client.connectToServer(cardlinkWebSocketClientEndpoint, new URI("wss://cardlink.service-health.de:8444/websocket/80276003650110006580-20230112"));
-			} else {
-				// direct url
-				System.out.println("URL: "+new URI(konnektor));
-				client.connectToServer(cardlinkWebSocketClientEndpoint, new URI(konnektor));
-			}
+
+			String cardLinkURI;
+            switch (konnektor) {
+                case "Secunet" -> {
+                    cardLinkURI = "wss://cardlink.service-health.de:8444/websocket/80276883662000004801-20220128";
+                }
+                case "KocoBox" -> {
+                    cardLinkURI = "wss://cardlink.service-health.de:8444/websocket/80276883580000040142-20201102";
+                }
+                case "RISE" -> {
+                    cardLinkURI = "wss://cardlink.service-health.de:8444/websocket/80276003650110006580-20230112";
+                }
+                default -> {
+                    cardLinkURI = konnektor;
+                }
+            }
+			System.out.println("Using CardLink Konnektor: " + cardLinkURI);
+			client.connectToServer(cardlinkWebSocketClientEndpoint, new URI(cardLinkURI));
+
 			try {
 				cardlinkWebSocketClientEndpoint.closed.await(120, TimeUnit.SECONDS);
 			} catch (InterruptedException e) {
