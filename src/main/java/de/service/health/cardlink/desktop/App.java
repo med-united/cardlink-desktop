@@ -27,6 +27,10 @@ public class App {
 	public void start(String[] args) {
 		ClientManager client = ClientManager.createClient();
 		configureSSL(client);
+
+		boolean once = java.util.Arrays.stream(args).anyMatch("--once"::equals);
+		args = java.util.Arrays.stream(args).filter(a -> !"--once".equals(a)).toArray(String[]::new);
+
 		boolean poppMode = args.length > 0 && args[0].equalsIgnoreCase("popp");
 		String phoneNumber = (!poppMode && args.length > 0) ? args[0] : null;
 		String konnektor = args.length > 1 ? args[1] : "Secunet";
@@ -72,6 +76,10 @@ public class App {
 						log.error("Error disconnecting card: {}", ce.getMessage());
 					}
 				}
+			}
+
+			if (once) {
+				return;
 			}
 
 			System.out.println();
