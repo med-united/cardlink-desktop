@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -33,35 +34,31 @@ public class CardlinkWebSocketClientEndpoint {
     private static final Logger log = LoggerFactory.getLogger(CardlinkWebSocketClientEndpoint.class);
     String cardSessionId = UUID.randomUUID().toString();
     private final AtomicInteger count = new AtomicInteger(0);
-    private Card card;
-    private CardChannel channel;
+    private final Card card;
+    private final CardChannel channel;
     String smsCode;
     private String correlationId;
     Session session;
     private final String phoneNumber;
+    private final boolean poppMode;
     final CountDownLatch closed = new CountDownLatch(1);
 
-
-    public CardlinkWebSocketClientEndpoint() {
-        this(null);
+    public CardlinkWebSocketClientEndpoint(Card card) {
+        this(null, card);
     }
 
-    public CardlinkWebSocketClientEndpoint(String phoneNumber) {
+    public CardlinkWebSocketClientEndpoint(String phoneNumber, Card card) {
+        this.poppMode = false;
         this.phoneNumber = phoneNumber;
-        try {
-            connectToCard();
-        } catch (CardException e) {
-            log.error("Connecting to card failed", e);
-        }
+        this.card = card;
+        this.channel = card.getBasicChannel();
     }
 
-    private void connectToCard() throws CardException {
-        // get the first terminal
-        CardTerminal terminal = GematikCardUtil.findCardTerminalFor(GematikCardUtil.GematikCardType.EGK);
-        // establish a connection with the card
-        card = terminal.connect("T=1");
-        log.info("card: {}", card);
-        channel = card.getBasicChannel();
+    public CardlinkWebSocketClientEndpoint(boolean poppMode, Card card) {
+        this.poppMode = poppMode;
+        this.phoneNumber = null;
+        this.card = card;
+        this.channel = card.getBasicChannel();
     }
 
     public String generateRegisterEgkMessage() {
@@ -99,17 +96,36 @@ public class CardlinkWebSocketClientEndpoint {
     public void onOpen(Session session) {
         this.session = session;
         try {
-            String textTemplate = "{0}"; // "Bitte geben Sie in der CardLink App folgenden Code ein: {0}";
-            String requestSMSCode = buildMessage("requestSMSCode", "{\"senderId\": \"ws-sms\",\r\n        \"textTemplate\": \"" + textTemplate + "\",\r\n        \"phoneNumber\": \"" + this.phoneNumber + "\",\r\n        \"textReassignmentTemplate\": \"Ihre Gesundheitskarte {0} wurde der Telefonnummer {1} neu zugeordnet. Wenn Sie diese Telefonnummer kennen, ist alles in Ordnung. Wenn Ihre Karte gestohlen wurde, lassen Sie diese bitte von Ihrer Versicherung sperren.\"\r\n    }");
-            log.info("Sending: {}", requestSMSCode);
-            session.getBasicRemote().sendText(requestSMSCode);
+            if (poppMode) {
+                sendRegisterEGK(session);
+            } else {
+                String textTemplate = "Bitte geben Sie in Cardlink-Desktop folgenden Code ein: {0}";
+                String requestSMSCode = buildMessage("requestSMSCode", "{\"senderId\": \"ws-sms\",\r\n        \"textTemplate\": \"" + textTemplate + "\",\r\n        \"phoneNumber\": \"" + this.phoneNumber + "\",\r\n        \"textReassignmentTemplate\": \"Ihre Gesundheitskarte {0} wurde der Telefonnummer {1} neu zugeordnet. Wenn Sie diese Telefonnummer kennen, ist alles in Ordnung. Wenn Ihre Karte gestohlen wurde, lassen Sie diese bitte von Ihrer Versicherung sperren.\"\r\n    }");
+                log.info("Sending: {}", requestSMSCode);
+                session.getBasicRemote().sendText(requestSMSCode);
 
-            System.out.println("Please enter SMS from phone");
-            smsCode = new String(System.in.readNBytes(6));
+                System.out.println();
+                System.out.println("Please enter SMS code from phone");
+                smsCode = new String(System.in.readNBytes(6));
+                if (smsCode.length() < 6) {
+                    log.error("Could not read 6-digit SMS code (got {} chars), closing", smsCode.length());
+                    session.close();
+                    return;
+                }
+                // drain rest of line (the Enter keypress) to avoid bleed into subsequent stdin reads
+                int b;
+                while ((b = System.in.read()) != '\n' && b != -1 && b != '\r');
+                System.out.println();
 
-            onMessage(smsCode);
-        } catch (IOException e) {
-            log.error("Sending requestSMSCode failed", e);
+                onMessage(smsCode);
+            }
+        } catch (IOException | RuntimeException e) {
+            log.error("onOpen failed: {}", e.getMessage());
+            try {
+                session.close();
+            } catch (IOException ce) {
+                log.error("Error closing session after onOpen failure: {}", ce.getMessage());
+            }
         }
     }
 
@@ -117,10 +133,12 @@ public class CardlinkWebSocketClientEndpoint {
         String confirmSMSCode = buildMessage("confirmSMSCode", "{\"smsCode\": \"" + smsCode + "\"}");
         log.info("Sending: {}", confirmSMSCode);
         session.getBasicRemote().sendText(confirmSMSCode);
+        sendRegisterEGK(session);
+    }
+
+    private void sendRegisterEGK(Session session) throws IOException {
         String registerEgkMessage = generateRegisterEgkMessage();
-
         String registerEgk = buildMessage("registerEGK", registerEgkMessage);
-
         log.info("registerEGK: {}", registerEgk);
         session.getBasicRemote().sendText(registerEgk);
     }
@@ -133,12 +151,12 @@ public class CardlinkWebSocketClientEndpoint {
     public void onMessage(String message) {
         log.info("Received: {}", message);
 
-        if (message.length() == 6) {
+        if (!poppMode && message.length() == 6) {
             try {
                 sendConfirmSMSCodeAndRegisterEGK(session, message);
                 return;
             } catch (IOException e) {
-                log.error("confirmSMSandRegisterEGK failed", e);
+                log.error("confirmSMSandRegisterEGK failed: {}", e.getMessage());
             }
         }
         if (message.charAt(0) == '[' || message.charAt(0) == '{') {
@@ -168,21 +186,31 @@ public class CardlinkWebSocketClientEndpoint {
                     try {
                         session.getBasicRemote().sendText(websocketMessage);
                     } catch (IOException e) {
-                        log.error("Got an IOException when trying to send APDU response", e);
+                        log.error("Got an IOException when trying to send APDU response: {}", e.getMessage());
                     }
                 } else if ("eRezeptBundlesFromAVS".equals(type)) {
                     try {
                         prettyPrintBundle(firstMessage);
                         session.close();
                     } catch (IOException e) {
-                        log.error("Failed pretty printing eRezeptBundlesFromAVS", e);
+                        log.error("Failed pretty printing eRezeptBundlesFromAVS: {}", e.getMessage());
+                    }
+                } else if ("receiveTasklistError".equals(type)) {
+                    String payload = firstMessage.getString("payload");
+                    JsonObject errorPayload = Json.createReader(new StringReader(new String(Base64.getDecoder().decode(payload)))).readObject();
+                    String errormessage = errorPayload.getString("errormessage", errorPayload.toString());
+                    log.error("receiveTasklistError: {}", errormessage.split("\n")[0]);
+                    try {
+                        session.close();
+                    } catch (IOException e) {
+                        log.error("Got an IOException when trying to close session: {}", e.getMessage());
                     }
                 } else if ("genericErrorMessage".equals(type)) {
                     log.error("ERROR: {}", new String(Base64.getDecoder().decode(firstMessage.getString("payload"))));
                     try {
                         session.close();
                     } catch (IOException e) {
-                        log.error("Got an IOException when trying to close session", e);
+                        log.error("Got an IOException when trying to close session: {}", e.getMessage());
                     }
                 }
 
@@ -195,13 +223,14 @@ public class CardlinkWebSocketClientEndpoint {
     private static String decodePayload(JsonObject firstMessage) {
         String payloadLog = firstMessage.getString("payload", firstMessage.get("payload").toString());
         String payloadDecoded = payloadLog.equals("null") ? "null" : new String(Base64.getDecoder().decode(payloadLog), StandardCharsets.UTF_8);
-        String result = firstMessage.toString().replaceFirst("(\"payload\":\\s*\")([^\"]+)(\")", "$1" + payloadDecoded + "$3");
+        String result = firstMessage.toString().replaceFirst("(\"payload\":\\s*\")([^\"]+)(\")", "$1" + Matcher.quoteReplacement(payloadDecoded) + "$3");
         return result;
     }
 
     @OnError
     public void onError(Throwable t) {
         log.error("Websocket client onError called", t);
+        closed.countDown();
     }
 
     @OnClose
@@ -211,7 +240,7 @@ public class CardlinkWebSocketClientEndpoint {
         try {
             card.disconnect(true);
         } catch (CardException e) {
-            log.error("Error when trying to disconnect card", e);
+            log.error("Error when trying to disconnect card: {}", e.getMessage());
         }
     }
 
@@ -247,7 +276,7 @@ public class CardlinkWebSocketClientEndpoint {
                 }
             }
         } catch (Exception e) {
-            log.error("Error printing XML", e);
+            log.error("Error printing XML: {}", e.getMessage());
         }
     }
 

@@ -1,5 +1,8 @@
 package de.service.health.cardlink.desktop;
 
+import javax.smartcardio.Card;
+import javax.smartcardio.CardException;
+import javax.smartcardio.CardTerminal;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -22,44 +25,96 @@ public class App {
 	private static final Logger log = LoggerFactory.getLogger(App.class);
 
 	public void start(String[] args) {
-		try {
-			// System.setProperty("javax.net.debug", "all");
+		ClientManager client = ClientManager.createClient();
+		configureSSL(client);
+		boolean poppMode = args.length > 0 && args[0].equalsIgnoreCase("popp");
+		String phoneNumber = (!poppMode && args.length > 0) ? args[0] : null;
+		String konnektor = args.length > 1 ? args[1] : "Secunet";
 
-			// WebSocket-Verbindung herstellen
-			ClientManager client = ClientManager.createClient();
-			configureSSL(client);
-			CardlinkWebSocketClientEndpoint cardlinkWebSocketClientEndpoint = null;
-			if(args.length > 0) {
-				cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint(args[0]);
-			} else {
-				cardlinkWebSocketClientEndpoint = new CardlinkWebSocketClientEndpoint();
-			}
-			String konnektor = "Secunet";
-			if(args.length == 2) {
-				konnektor = args[1];
-			}
-			// Secunet
-			if("Secunet".equals(konnektor)) {
-				client.connectToServer(cardlinkWebSocketClientEndpoint, new URI("wss://cardlink.service-health.de:8444/websocket/80276883662000004801-20220128"));
-			} else if("KocoBox".equals(konnektor)) {
-				// KocoBox
-				client.connectToServer(cardlinkWebSocketClientEndpoint, new URI("wss://cardlink.service-health.de:8444/websocket/80276883580000040142-20201102"));
-			} else if("RISE".equals(konnektor)) {
-				// RISE
-				client.connectToServer(cardlinkWebSocketClientEndpoint, new URI("wss://cardlink.service-health.de:8444/websocket/80276003650110006580-20230112"));
-			} else {
-				// direct url
-				client.connectToServer(cardlinkWebSocketClientEndpoint, new URI(konnektor));
-			}
+		while (true) {
+			CardTerminal terminal = waitForCardTerminal();
+			Card card = null;
 			try {
-				cardlinkWebSocketClientEndpoint.closed.await(120, TimeUnit.SECONDS);
-			} catch (InterruptedException e) {
-				log.error("Got interrupted", e);
+				card = terminal.connect("T=1");
+				log.info("card: {}", card);
+				CardlinkWebSocketClientEndpoint endpoint = poppMode
+					? new CardlinkWebSocketClientEndpoint(true, card)
+					: new CardlinkWebSocketClientEndpoint(phoneNumber, card);
+
+				if ("Secunet".equals(konnektor)) {
+					client.connectToServer(endpoint, new URI("wss://cardlink.service-health.de:8444/websocket/80276883662000004801-20220128"));
+				} else if ("KocoBox".equals(konnektor)) {
+					client.connectToServer(endpoint, new URI("wss://cardlink.service-health.de:8444/websocket/80276883580000040142-20201102"));
+				} else if ("RISE".equals(konnektor)) {
+					client.connectToServer(endpoint, new URI("wss://cardlink.service-health.de:8444/websocket/80276003650110006580-20230112"));
+				} else {
+					client.connectToServer(endpoint, new URI(konnektor));
+				}
+				try {
+					boolean completed = endpoint.closed.await(120, TimeUnit.SECONDS);
+					if (!completed) {
+						log.warn("Session timed out after 120s, closing");
+						try {
+							endpoint.session.close();
+						} catch (IOException e) {
+							log.error("Error closing timed-out session: {}", e.getMessage());
+						}
+					}
+				} catch (InterruptedException e) {
+					log.error("Got interrupted: {}", e.getMessage());
+				}
+			} catch (CardException | URISyntaxException | DeploymentException | IOException e) {
+				log.error("Can't connect: {}", e.getMessage());
+				if (card != null) {
+					try {
+						card.disconnect(true);
+					} catch (CardException ce) {
+						log.error("Error disconnecting card: {}", ce.getMessage());
+					}
+				}
 			}
-			
-			
-		} catch (URISyntaxException | DeploymentException | IOException e) {
-			log.error("Can't connect to card", e);
+
+			System.out.println();
+			System.out.println("Please remove the card. The process will restart automatically once the card is removed.");
+			System.out.println("Press Ctrl+C to quit.");
+			System.out.println();
+			waitForCardRemoval(terminal);
+		}
+	}
+
+	private static CardTerminal waitForCardTerminal() {
+		boolean messageShown = false;
+		while (true) {
+			try {
+				return GematikCardUtil.findCardTerminalFor(GematikCardUtil.GematikCardType.EGK);
+			} catch (CardException e) {
+				if (!messageShown) {
+					System.out.println();
+					System.out.println("Please insert a card. The process will continue automatically once a card is detected.");
+					System.out.println("Press Ctrl+C to quit.");
+					System.out.println();
+					messageShown = true;
+				}
+				try {
+					Thread.sleep(2000);
+				} catch (InterruptedException ie) {
+					Thread.currentThread().interrupt();
+					System.exit(0);
+				}
+			}
+		}
+	}
+
+	private static void waitForCardRemoval(CardTerminal terminal) {
+		while (true) {
+			try {
+				if (!terminal.isCardPresent()) {
+					return;
+				}
+				terminal.waitForCardAbsent(2000);
+			} catch (CardException e) {
+				return;
+			}
 		}
 	}
 
