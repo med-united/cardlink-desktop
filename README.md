@@ -15,6 +15,9 @@ java -jar target/desktop-client-1.0.0.jar popp
 ```bash
 java -jar target/desktop-client-1.0.0.jar popp Secunet
 ```
+```bash
+java -jar target/desktop-client-1.0.0.jar popp wss://uhp.med-united.health/websocket/80276001011010005223
+```
 
 #### run in SMS mode with a phone number (replace with your own number to receive sms code)
 ```bash
