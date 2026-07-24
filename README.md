@@ -1,33 +1,49 @@
 # cardlink-desktop
 
+### build & run
+```bash
+mvn package -DskipTests
 ```
-ssh manuel@lhtufukeqw3tayq1.myfritz.net
-cd git/cardlink-desktop
-mvn install
-mvn exec:java -Dexec.mainClass="de.service.health.cardlink.desktop.App"
-```
-
-If you want to use another card terminal instead of the second one (default). Use the following command:
-
-```
-# This will use the first card terminal
-mvn exec:java -Dexec.mainClass="de.service.health.cardlink.desktop.App" -Dexec.args="0"
+```bash
+java -jar target/desktop-client-1.0.0.jar
 ```
 
+#### run in PoPP mode (Proof of Patient Presence — skips SMS, sends registerEGK directly)
+```bash
+java -jar target/desktop-client-1.0.0.jar popp
+```
+```bash
+java -jar target/desktop-client-1.0.0.jar popp Secunet
+```
+```bash
+java -jar target/desktop-client-1.0.0.jar popp wss://uhp.med-united.health/websocket/80276001011010005223
+```
 
-```
-# This will use the first card terminal with the phone number 01736322621
-mvn exec:java -Dexec.mainClass="de.service.health.cardlink.desktop.App" -Dexec.args="0 01736322621"
-```
-
-```
-# This will use the first card terminal with the phone number 01736322621 and the Secunet Konnektor
-mvn exec:java -Dexec.mainClass="de.service.health.cardlink.desktop.App" -Dexec.args="0 01736322621 Secunet"
+#### run in SMS mode with a phone number (replace with your own number to receive sms code)
+```bash
+java -jar target/desktop-client-1.0.0.jar 01736322621
 ```
 
-Demo Output in src/test/resources/log
+#### run with a phone number and a predefined RU-Konnektor (Secunet, KocoBox, or RISE)
+```bash
+java -jar target/desktop-client-1.0.0.jar 01736322621 Secunet
+```
+
+#### run with a phone number and a specific RU websocket url
+```bash
+java -jar target/desktop-client-1.0.0.jar 01736322621 wss://cardlink.service-health.de:8444/websocket/80276003660000101448-20191217
+```
+
+#### run with a phone number and a specific PU websocket url (look up a real id)
+```bash
+java -jar target/desktop-client-1.0.0.jar 01736322621 wss://cardlink-production.service-health.de:8444/websocket/80276003660000101448-20191217
+```
+
+Console output shows a color-coded log level and message only — no date, no class name.
+Requires an ANSI-capable terminal (standard on macOS/Linux).
+
+#### Demo Output in src/test/resources/log
 
  * Bernd-Blau.log (failed)
  * Elisabeth-Angermaenn.log (worked)
  * Johann-Uerban.log (worked)
-

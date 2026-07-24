@@ -17,7 +17,7 @@ import java.util.logging.Logger;
 
 public class GematikCardUtil {
 
-    private static Logger log = Logger.getLogger(GematikCardUtil.class.getName());
+    private static final Logger log = Logger.getLogger(GematikCardUtil.class.getName());
 
     public enum GematikCardType {
         EGK("D2760001448000"), //from gemSpec_eGK_ObjSys_G2_1_V4.7.1.pdf
@@ -47,11 +47,11 @@ public class GematikCardUtil {
 
 
         //Die Bedeutung der einzelnen APDUs findet man in gemSpec_COS_V3.14.0.pdf
-        ResponseAPDU commandResponse;
-        commandResponse = channel.transmit(new CommandAPDU(HexFormat.of().parseHex("00A4000C023F00"))); //select MF (not neccessary)
-        commandResponse = channel.transmit(new CommandAPDU(HexFormat.of().parseHex("00A40204022F0000"))); //select EF.DIR with FCP data
+        channel.transmit(new CommandAPDU(HexFormat.of().parseHex("00A4000C023F00"))); //select MF (not neccessary)
+        channel.transmit(new CommandAPDU(HexFormat.of().parseHex("00A40204022F0000"))); //select EF.DIR with FCP data
 
         int recordPointer = 0;
+        ResponseAPDU commandResponse;
         do {
             commandResponse = channel.transmit(new CommandAPDU(HexFormat.of().parseHex("00B2" + String.format("%02X", ++recordPointer) + "0400"))); //read record(!)
             if (commandResponse.getSW() == 0x9000) {
@@ -68,8 +68,7 @@ public class GematikCardUtil {
         terminals = factory.terminals().list();
         log.fine("Terminals: " + terminals);
 
-        for (int i = 0; i < terminals.size(); i++) {
-            CardTerminal cardTerminal = terminals.get(i);
+        for (CardTerminal cardTerminal : terminals) {
             Card card = cardTerminal.connect("T=1");
             CardChannel basicChannel = card.getBasicChannel();
             List<String> identifiersFromCard = getApplicationIdentifiersFromCard(basicChannel);
