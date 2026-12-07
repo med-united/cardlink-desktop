@@ -16,27 +16,27 @@ java -jar target/desktop-client-1.0.0.jar popp
 java -jar target/desktop-client-1.0.0.jar popp Secunet
 ```
 ```bash
-java -jar target/desktop-client-1.0.0.jar popp wss://uhp.med-united.health/websocket/80276001011010005223
+java -jar target/desktop-client-1.0.0.jar popp wss://<host>/websocket/<smc-b-id>
 ```
 
 #### run in SMS mode with a phone number (replace with your own number to receive sms code)
 ```bash
-java -jar target/desktop-client-1.0.0.jar 01736322621
+java -jar target/desktop-client-1.0.0.jar <phone-number>
 ```
 
 #### run with a phone number and a predefined RU-Konnektor (Secunet, KocoBox, or RISE)
 ```bash
-java -jar target/desktop-client-1.0.0.jar 01736322621 Secunet
+java -jar target/desktop-client-1.0.0.jar <phone-number> Secunet
 ```
 
 #### run with a phone number and a specific RU websocket url
 ```bash
-java -jar target/desktop-client-1.0.0.jar 01736322621 wss://cardlink.service-health.de:8444/websocket/80276003660000101448-20191217
+java -jar target/desktop-client-1.0.0.jar <phone-number> wss://cardlink.service-health.de:8444/websocket/80276003660000101448-20191217
 ```
 
-#### run with a phone number and a specific PU websocket url (look up a real id)
+#### run with a phone number and a specific PU websocket url (use the id of your own SMC-B; never commit production ids)
 ```bash
-java -jar target/desktop-client-1.0.0.jar 01736322621 wss://cardlink-production.service-health.de:8444/websocket/80276003660000101448-20191217
+java -jar target/desktop-client-1.0.0.jar <phone-number> wss://<production-host>:8444/websocket/<smc-b-id>
 ```
 
 Console output shows a color-coded log level and message only — no date, no class name.
