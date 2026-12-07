@@ -4,13 +4,13 @@
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
-                <mxCell id="2" value="192.168.178.84" style="shape=agent;offsetSize=8;strokeWidth=2;verticalAlign=top;" vertex="1" parent="1">
+                <mxCell id="2" value="cardlink host" style="shape=agent;offsetSize=8;strokeWidth=2;verticalAlign=top;" vertex="1" parent="1">
                     <mxGeometry x="100" y="140" width="390" height="200" as="geometry"/>
                 </mxCell>
                 <mxCell id="0.1" value="Best viewed with the &lt;a href=&quot;https://github.com/ariel-bentu/tam-drawio&quot;&gt;TAM plugin&lt;/a&gt;" style="text;html=1;shape=tamPluginMissing;" vertex="1" connectable="0" parent="1">
                     <mxGeometry x="224" y="520" width="200" height="25" as="geometry"/>
                 </mxCell>
-                <mxCell id="3" value="fritz.box (192.168.178.1)&#10;lhtufukeqw3tayq1.myfritz.net&#10;cardlink.service-health.de" style="shape=agent;offsetSize=8;strokeWidth=2;" vertex="1" parent="1">
+                <mxCell id="3" value="Router / Firewall&#10;cardlink.service-health.de" style="shape=agent;offsetSize=8;strokeWidth=2;" vertex="1" parent="1">
                     <mxGeometry x="205" y="20" width="160" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="4" value="" style="shape=useedge;vertical=true;edgeStyle=none;endArrow=none;useSignPosition=left;useSignDirection=none;entryX=0.5;entryY=1;entryDx=0;entryDy=0;exitX=0.5;exitY=0;exitDx=0;exitDy=0;" edge="1" parent="1" source="2" target="3">
@@ -19,7 +19,7 @@
                         <mxPoint x="270" y="120" as="targetPoint"/>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="5" value="The following ports are forwarded:&lt;br&gt;- 22&lt;br&gt;- 8444" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;" vertex="1" parent="1">
+                <mxCell id="5" value="Forwarded port:The following ports are forwarded:&lt;br&gt;- 22&lt;br&gt;- 8444lt;brThe following ports are forwarded:&lt;br&gt;- 22&lt;br&gt;- 8444gt;- 8444 (WebSocket)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;" vertex="1" parent="1">
                     <mxGeometry x="384" y="10" width="226" height="70" as="geometry"/>
                 </mxCell>
                 <mxCell id="7" value="virtual-nfc-card-terminal&#10;(systemctl start cardlink)" style="shape=agent;offsetSize=8;strokeWidth=2;" vertex="1" parent="1">
@@ -34,7 +34,7 @@
                 <mxCell id="9" value="gSMC-kt" style="rounded=1;whiteSpace=wrap;html=1;arcSize=60;strokeWidth=2;" vertex="1" parent="1">
                     <mxGeometry x="10" y="200" width="70" height="20" as="geometry"/>
                 </mxCell>
-                <mxCell id="11" value="Secunet&#10;192.168.178.42" style="shape=agent;offsetSize=8;strokeWidth=2;" vertex="1" parent="1">
+                <mxCell id="11" value="Secunet Konnektor" style="shape=agent;offsetSize=8;strokeWidth=2;" vertex="1" parent="1">
                     <mxGeometry x="100" y="430" width="380" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="13" value="" style="shape=useedge;vertical=true;edgeStyle=none;endArrow=none;useSignPosition=left;useSignDirection=north;entryX=0.5;entryY=1;entryDx=0;entryDy=0;exitX=0.339;exitY=-0.031;exitDx=0;exitDy=0;dx=0;dy=140;exitPerimeter=0;" edge="1" parent="1" source="11" target="7">

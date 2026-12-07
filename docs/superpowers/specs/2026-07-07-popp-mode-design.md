@@ -19,7 +19,7 @@ java -jar desktop-client-1.0.0.jar popp
 java -jar desktop-client-1.0.0.jar popp KocoBox
 
 # Existing SMS mode — unchanged
-java -jar desktop-client-1.0.0.jar 01736322621 Secunet
+java -jar desktop-client-1.0.0.jar <phone-number> Secunet
 ```
 
 ## Changes
