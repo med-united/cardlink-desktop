@@ -47,3 +47,7 @@ Requires an ANSI-capable terminal (standard on macOS/Linux).
  * Bernd-Blau.log (failed)
  * Elisabeth-Angermaenn.log (worked)
  * Johann-Uerban.log (worked)
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).

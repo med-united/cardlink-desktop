@@ -7,6 +7,13 @@
 	<artifactId>desktop-client</artifactId>
 	<version>1.0.0</version>
 
+	<licenses>
+		<license>
+			<name>Apache License, Version 2.0</name>
+			<url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+		</license>
+	</licenses>
+
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<tyrus.version>2.1.6</tyrus.version>
